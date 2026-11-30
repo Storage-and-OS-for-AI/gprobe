@@ -1,6 +1,6 @@
 # gprobe Attach System
 
-The attach system in gprobe provides a modular framework for attaching eBPF programs to various event sources in userspace. It supports multiple attachment types including function probes (uprobes), syscall tracing, and specialized attachments like CUDA kernel instrumentation.
+The attach system in gprobe provides a modular framework for attaching eBPF programs to various event sources in userspace. It supports multiple attachment types including function probes (uprobes), syscall tracing, and specialized GPU kernel instrumentation for NVIDIA CUDA, AMD ROCm/HIP and MetaX MACA.
 
 ## Architecture Overview
 
