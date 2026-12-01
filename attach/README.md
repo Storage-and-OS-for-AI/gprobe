@@ -18,7 +18,9 @@ attach/
 ├── base_attach_impl/           # Base interface and common functionality
 ├── frida_uprobe_attach_impl/   # Function instrumentation using Frida
 ├── syscall_trace_attach_impl/  # System call tracing
-├── nv_attach_impl/             # CUDA/GPU kernel instrumentation
+├── nv_attach_impl/             # NVIDIA CUDA kernel instrumentation (PTX injection)
+├── rocm_attach_impl/           # AMD ROCm/HIP kernel instrumentation (LLVM IR)
+├── maca_attach_impl/           # MetaX MACA kernel instrumentation (LLVM IR)
 ├── simple_attach_impl/         # Simplified attach wrapper
 └── text_segment_transformer/   # Binary rewriting for syscall interception
 ```
