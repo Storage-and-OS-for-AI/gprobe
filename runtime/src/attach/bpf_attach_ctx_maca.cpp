@@ -357,8 +357,10 @@ std::optional<std::unique_ptr<maca::MACAContext>> create_maca_context()
 	}
 	memset(maca_shared_mem, 0, sizeof(*maca_shared_mem));
 
-	auto maca_ctx = std::make_optional(
-		std::make_unique<maca::MACAContext>(maca_shared_mem));
+	auto maca_ctx = std::make_optional(std::make_unique<maca::MACAContext>(
+		maca_shared_mem,
+		shm_holder.global_shared_memory
+			.is_maca_host_memory_registered()));
 
 	SPDLOG_INFO("MACA context created");
 	return maca_ctx;
@@ -377,7 +379,7 @@ MACAContext::~MACAContext()
 	SPDLOG_INFO("Destructing MACAContext");
 }
 
-MACAContext::MACAContext(maca::CommSharedMem *mem)
+MACAContext::MACAContext(maca::CommSharedMem *mem, bool segment_registered)
 	: maca_shared_mem(mem), maca_shared_mem_device_pointer(0)
 {
 	// Covers every runtime call in the constructor: mcInit's zip probe
@@ -402,26 +404,28 @@ MACAContext::MACAContext(maca::CommSharedMem *mem)
 			    mcGetErrorString(dev_err));
 	}
 
-	// The whole shm segment is usually registered by
-	// register_maca_host_memory() while opening the shared memory, which
-	// already covers the CommSharedMem block. Tolerate the resulting
-	// mcErrorHostMemoryAlreadyRegistered instead of failing. When the
-	// whole segment could not be registered, registering just the
-	// CommSharedMem block here preserves the legacy behavior.
-	auto reg_err = mcHostRegister((void *)maca_shared_mem,
-				      sizeof(*maca_shared_mem),
-				      mcHostRegisterDefault);
-	if (reg_err == mcErrorHostMemoryAlreadyRegistered) {
-		SPDLOG_INFO(
-			"CommSharedMem already covered by the whole-segment registration");
+	// The whole shm segment is registered by register_maca_host_memory()
+	// while the agent opens the shared memory, which already covers the
+	// CommSharedMem block. Registering it again only makes MCR log
+	// "host ptr has been registered once!" and return
+	// mcErrorHostMemoryAlreadyRegistered, so skip the call when the
+	// segment registration is in place. If it is not (the segment
+	// registration failed), register just this block as before.
+	if (segment_registered) {
 		comm_registered_here = false;
-	} else if (reg_err != mcSuccess) {
-		SPDLOG_ERROR(
-			"mcHostRegister failed for CommSharedMem: {}",
-			mcGetErrorString(reg_err));
-		throw std::runtime_error(
-			"Unable to register CommSharedMem for device access");
+		SPDLOG_INFO(
+			"CommSharedMem covered by the whole-segment registration");
 	} else {
+		auto reg_err = mcHostRegister((void *)maca_shared_mem,
+					      sizeof(*maca_shared_mem),
+					      mcHostRegisterDefault);
+		if (reg_err != mcSuccess) {
+			SPDLOG_ERROR(
+				"mcHostRegister failed for CommSharedMem: {}",
+				mcGetErrorString(reg_err));
+			throw std::runtime_error(
+				"Unable to register CommSharedMem for device access");
+		}
 		comm_registered_here = true;
 	}
 
