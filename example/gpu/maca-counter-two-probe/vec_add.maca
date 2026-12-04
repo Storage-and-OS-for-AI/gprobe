@@ -1,0 +1,106 @@
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <ctime>
+#include <iostream>
+#include <ostream>
+#include <stdio.h>
+#include <stdlib.h>
+#include <mc_runtime.h>
+#include <unistd.h>
+#include <vector>
+
+__constant__ int d_N;
+
+__device__ int counter;
+
+// Launched every second but not instrumented: verifies that kernels without an
+// attached probe pass through the mcLaunchKernel hook untouched.
+__global__ void test_kernel_2()
+{
+    printf("qwq\n");
+    counter++;
+}
+
+// A simple vector addition kernel
+__global__ void vectorAdd(const float *A, const float *B, float *C)
+{
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx < d_N)
+    {
+        C[idx] = A[idx] + B[idx];
+    }
+}
+
+int main()
+{
+    // Set vector size in constant memory
+    const int h_N = 1 << 20;  // 1M elements
+    int i = 233;
+    mcMemcpyToSymbol(d_N, &h_N, sizeof(h_N), 0, mcMemcpyHostToDevice);
+    mcMemcpyToSymbol(counter, &i, sizeof(i), 0, mcMemcpyHostToDevice);
+
+    size_t bytes = h_N * sizeof(float);
+
+    // Allocate and initialize host memory using vectors
+    std::vector<float> h_A(h_N), h_B(h_N), h_C(h_N);
+
+    for (int j = 0; j < h_N; ++j)
+    {
+        h_A[j] = float(j);
+        h_B[j] = float(2 * j);
+    }
+
+    // Allocate Device memory
+    float *d_A, *d_B, *d_C;
+    mcMalloc((void **)&d_A, bytes);
+    mcMalloc((void **)&d_B, bytes);
+    mcMalloc((void **)&d_C, bytes);
+
+    // Copy to device
+    mcMemcpy(d_A, h_A.data(), bytes, mcMemcpyHostToDevice);
+    mcMemcpy(d_B, h_B.data(), bytes, mcMemcpyHostToDevice);
+
+    // Run the kernel in an infinite loop
+    while (true) {
+        // Zero output array
+        mcMemset(d_C, 0, bytes);
+
+        // Non-instrumented kernel, launched first (mirrors the ROCm example)
+        test_kernel_2<<<dim3(1), dim3(1)>>>();
+        i++;
+        int h_counter = 0;
+        mcMemcpyFromSymbol(&h_counter, counter, sizeof(h_counter), 0,
+                           mcMemcpyDeviceToHost);
+        std::cout << "counter = " << h_counter << " (expected " << i
+                  << ")\n";
+
+        // Instrumented kernel: 1 block x 10 threads, launched once and
+        // synchronized so no parallel instance can overwrite the entry
+        // timestamp kept in the single-slot start_ts map.
+        struct timespec t0, t1;
+        clock_gettime(CLOCK_MONOTONIC, &t0);
+        vectorAdd<<<dim3(1), dim3(10)>>>(d_A, d_B, d_C);
+        mcDeviceSynchronize();
+        clock_gettime(CLOCK_MONOTONIC, &t1);
+        double wall_ms = (t1.tv_sec - t0.tv_sec) * 1000.0 +
+                         (t1.tv_nsec - t0.tv_nsec) / 1e6;
+        std::cout << "host wall (launch+exec+sync) = " << wall_ms << " ms\n";
+        // Copy result back to host
+        mcMemcpy(h_C.data(), d_C, bytes, mcMemcpyDeviceToHost);
+
+        // Print first elements as a check
+        std::cout << "C[0] = " << h_C[0] << " (expected 0)\n";
+        std::cout << "C[1] = " << h_C[1] << " (expected 3)\n";
+
+        // Sleep for 1 second
+        sleep(1);
+    }
+
+    // Note: This code will never reach cleanup due to infinite loop
+    mcFree(d_A);
+    mcFree(d_B);
+    mcFree(d_C);
+
+    return 0;
+}
