@@ -1,0 +1,115 @@
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <iostream>
+#include <ostream>
+#include <stdio.h>
+#include <stdlib.h>
+#include <mc_runtime.h>
+#include <unistd.h>
+#include <vector>
+
+__constant__ int d_N;
+
+/*
+ * A simple vector addition kernel.
+ *
+ * The signature - and therefore the mxcc-mangled name
+ * _Z9vectorAddPKfS0_Pf - matches the other MACA examples, so the eBPF
+ * kprobe target in maca_threadscheduling.bpf.c stays stable.
+ */
+__global__ void vectorAdd(const float *A, const float *B, float *C)
+{
+	int idx = blockIdx.x * blockDim.x + threadIdx.x;
+	if (idx < d_N)
+	{
+		C[idx] = A[idx] + B[idx];
+	}
+}
+
+int main(int argc, char *argv[])
+{
+	/*
+	 * 64 x 200 = 12800 threads, within GPROBE_MAP_GPU_THREAD_COUNT
+	 * (16384). 200 is deliberately not a multiple of the 64-wide
+	 * wavefront: each block runs 3 full warps plus one warp with only 8
+	 * active lanes, so the warp histogram shows the imbalance.
+	 */
+	int num_blocks = 64;
+	int threads_per_block = 200;
+
+	if (argc >= 2)
+		num_blocks = atoi(argv[1]);
+	if (argc >= 3)
+		threads_per_block = atoi(argv[2]);
+
+	if (num_blocks <= 0 || threads_per_block <= 0)
+	{
+		fprintf(stderr, "num_blocks and threads_per_block must be positive\n");
+		return 1;
+	}
+
+	printf("MACA SM/Warp/Lane Mapping Test\n");
+	printf("==============================\n");
+	printf("Blocks: %d, Threads per block: %d\n", num_blocks,
+	       threads_per_block);
+	printf("Total threads: %d\n", num_blocks * threads_per_block);
+	printf("Warps per block (64-wide wavefront): %d\n\n",
+	       (threads_per_block + 63) / 64);
+
+	/* Set vector size in constant memory */
+	const int h_N = num_blocks * threads_per_block;
+	mcMemcpyToSymbol(d_N, &h_N, sizeof(h_N), 0, mcMemcpyHostToDevice);
+
+	size_t bytes = (size_t)h_N * sizeof(float);
+
+	/* Allocate and initialize host memory using vectors */
+	std::vector<float> h_A(h_N), h_B(h_N), h_C(h_N);
+
+	for (int i = 0; i < h_N; ++i)
+	{
+		h_A[i] = float(i);
+		h_B[i] = float(2 * i);
+	}
+
+	/* Allocate Device memory */
+	float *d_A, *d_B, *d_C;
+	mcMalloc((void **)&d_A, bytes);
+	mcMalloc((void **)&d_B, bytes);
+	mcMalloc((void **)&d_C, bytes);
+
+	/* Copy to device */
+	mcMemcpy(d_A, h_A.data(), bytes, mcMemcpyHostToDevice);
+	mcMemcpy(d_B, h_B.data(), bytes, mcMemcpyHostToDevice);
+
+	printf("Starting kernel loop (Ctrl+C to stop)...\n\n");
+
+	/* Run the kernel in a loop */
+	int iteration = 0;
+	while (true) {
+		/* Zero output array */
+		mcMemset(d_C, 0, bytes);
+
+		/* Launch kernel */
+		vectorAdd<<<dim3(num_blocks), dim3(threads_per_block)>>>(d_A, d_B, d_C);
+		mcDeviceSynchronize();
+
+		/* Copy result back to host */
+		mcMemcpy(h_C.data(), d_C, bytes, mcMemcpyDeviceToHost);
+
+		iteration++;
+		printf("\rIteration %d: C[0]=%.0f, C[1]=%.0f (expected 0, 3)",
+		       iteration, h_C[0], h_C[1]);
+		fflush(stdout);
+
+		/* Sleep for 1 second between iterations */
+		sleep(1);
+	}
+
+	/* Note: this code will never be reached due to the infinite loop */
+	mcFree(d_A);
+	mcFree(d_B);
+	mcFree(d_C);
+
+	return 0;
+}

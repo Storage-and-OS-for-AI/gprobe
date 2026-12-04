@@ -209,6 +209,7 @@ int kprobe_exec() {
 
 - **[cuda-counter](https://github.com/Storage-and-OS-for-AI/gprobe/tree/master/example/gpu/cuda-counter)**: Basic probe/retprobe with timing measurements
 - **[mem_trace](https://github.com/Storage-and-OS-for-AI/gprobe/tree/master/example/gpu/mem_trace)**: Memory access pattern tracing and analysis
+- **[maca_threadscheduling](https://github.com/Storage-and-OS-for-AI/gprobe/tree/master/example/gpu/maca_threadscheduling)**: MetaX MACA SM/warp/lane mapping (per-thread slot map, host-side SM and warp histograms; `sm_id` is the workgroup id)
 - **[directly_run_on_gpu](https://github.com/Storage-and-OS-for-AI/gprobe/tree/master/example/gpu/directly_run_on_gpu)**: Run eBPF programs directly on GPU without attaching to kernels
 - **[rocm-counter](https://github.com/Storage-and-OS-for-AI/gprobe/tree/master/example/gpu/rocm-counter)**: AMD ROCm GPU instrumentation (experimental)
 
