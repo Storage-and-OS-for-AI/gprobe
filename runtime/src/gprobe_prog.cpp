@@ -182,7 +182,12 @@ int gprobe_prog::gprobe_prog_load(bool jit)
 		SPDLOG_ERROR("Failed to load insn: {}", errmsg);
 		return res;
 	}
-	if (is_cuda()) {
+	// GPU programs are compiled to device code by their attach
+	// implementation (nv/rocm/maca) and never run on the host. Their
+	// helpers (501-511) are device-side stubs the host VM cannot resolve,
+	// so a host JIT only fails with "Ext func not found" and falls back to
+	// the interpreter.
+	if (is_cuda() || is_rocm() || is_maca()) {
 		// SPDLOG_INFO("Compiling CUDA program");
 
 		// this->gprobe_prog_register_raw_helper(gprobe_helper_info{
