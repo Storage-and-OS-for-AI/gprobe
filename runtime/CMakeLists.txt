@@ -110,6 +110,7 @@ endif()
 if(${GPROBE_ENABLE_MACA_ATTACH})
   list(APPEND sources src/attach/bpf_attach_ctx_maca.cpp)
   list(APPEND sources src/bpf_map/gpu/maca_gpu_shared_array_map.cpp)
+  list(APPEND sources src/bpf_map/gpu/maca_gpu_per_thread_array_map.cpp)
 endif()
 
 if(UNIX AND NOT APPLE AND GPROBE_BUILD_WITH_LIBBPF)
