@@ -197,7 +197,17 @@ int rocm_attach_impl::create_attach_with_ebpf_callback(
 			rollback_hook_entry();
 			return -EFAULT;
 		}
-		(void)!write(tmp_ir_fd, ir_str.data(), ir_str.size());
+		const ssize_t written =
+			write(tmp_ir_fd, ir_str.data(), ir_str.size());
+		if (written < 0 || (size_t)written != ir_str.size()) {
+			SPDLOG_ERROR(
+				"rocm_attach_impl: failed to write IR to temporary file");
+			close(tmp_ir_fd);
+			unlink(tmp_ir);
+			cleanup_tmp_ir_files();
+			rollback_hook_entry();
+			return -EFAULT;
+		}
 		fsync(tmp_ir_fd);
 		close(tmp_ir_fd);
 		tmp_ir_files.push_back(tmp_ir);
