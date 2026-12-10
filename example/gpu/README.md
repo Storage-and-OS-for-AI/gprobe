@@ -210,6 +210,7 @@ int kprobe_exec() {
 - **[cuda-counter](https://github.com/Storage-and-OS-for-AI/gprobe/tree/master/example/gpu/cuda-counter)**: Basic probe/retprobe with timing measurements
 - **[mem_trace](https://github.com/Storage-and-OS-for-AI/gprobe/tree/master/example/gpu/mem_trace)**: Memory access pattern tracing and analysis
 - **[directly_run_on_gpu](https://github.com/Storage-and-OS-for-AI/gprobe/tree/master/example/gpu/directly_run_on_gpu)**: Run eBPF programs directly on GPU without attaching to kernels
+- **[maca-counter-two-probe](https://github.com/Storage-and-OS-for-AI/gprobe/tree/master/example/gpu/maca-counter-two-probe)**: MetaX MACA kprobe + kretprobe counter on one kernel (per-block entry timestamp, per-pid call count and cumulative duration)
 - **[rocm-counter](https://github.com/Storage-and-OS-for-AI/gprobe/tree/master/example/gpu/rocm-counter)**: AMD ROCm GPU instrumentation (experimental)
 
 ### Key Components
