@@ -148,6 +148,16 @@ class gprobe_shm {
 	{
 		return open_type;
 	}
+#ifdef GPROBE_ENABLE_MACA_ATTACH
+	// Whether register_maca_host_memory() registered the whole segment. The
+	// MACA context must not register its CommSharedMem block again in that
+	// case: MCR logs "host ptr has been registered once!" and returns
+	// mcErrorHostMemoryAlreadyRegistered.
+	bool is_maca_host_memory_registered() const
+	{
+		return maca_host_memory_registered;
+	}
+#endif
 	void set_enable_mock(bool flag)
 	{
 		if (mock_setter.has_value())

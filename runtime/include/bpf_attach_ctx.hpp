@@ -312,7 +312,7 @@ struct MACAContext {
 	// (false when the whole shm segment registration already covers it).
 	bool comm_registered_here = false;
 
-	MACAContext(maca::CommSharedMem *mem);
+	MACAContext(maca::CommSharedMem *mem, bool segment_registered);
 	MACAContext(MACAContext &&) = default;
 	MACAContext &operator=(MACAContext &&) = default;
 	MACAContext(const MACAContext &) = delete;
