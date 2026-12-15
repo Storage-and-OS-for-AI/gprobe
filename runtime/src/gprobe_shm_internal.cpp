@@ -961,43 +961,12 @@ gprobe_shm::gprobe_shm(const char *shm_name, shm_open_type type)
 		return;
 	}
 #ifdef GPROBE_ENABLE_CUDA_ATTACH
-	// Move CommSharedMem from the agent’s local memory to shared memory to
-	// improve performance.
 	if (open_type == shm_open_type::SHM_OPEN_ONLY) {
-		auto pair = segment.find<cuda::CommSharedMem>(
-			"cuda_comm_shared_mem");
-		for (int i = 0; pair.first == nullptr && i < 100; i++) {
-			usleep(10000);
-			pair = segment.find<cuda::CommSharedMem>(
-				"cuda_comm_shared_mem");
-		}
-		if (pair.first == nullptr) {
-			SPDLOG_ERROR(
-				"CommSharedMem not found in shared memory; did syscall-server initialize CUDA support?");
-			cuda_comm_shared_mem = nullptr;
-		} else {
-			cuda_comm_shared_mem = pair.first;
-		}
-		// Register the shared communication memory for CUDA device
-		// mapping. This must happen after we have located the
-		// CommSharedMem in the shared segment.
-		if (cuda_comm_shared_mem != nullptr)
-			register_cuda_host_memory();
-	} else {
-		auto pair = segment.find<cuda::CommSharedMem>(
-			"cuda_comm_shared_mem");
-		if (pair.first != nullptr) {
-			cuda_comm_shared_mem = pair.first;
-		} else {
-			cuda_comm_shared_mem =
-				segment.construct<cuda::CommSharedMem>(
-					"cuda_comm_shared_mem")();
-			memset(cuda_comm_shared_mem, 0,
-			       sizeof(cuda::CommSharedMem));
-			SPDLOG_DEBUG(
-				"Constructed CommSharedMem in shared memory at {:p}",
-				(void *)cuda_comm_shared_mem);
-		}
+		// Register the whole shm segment for device mapping: map values
+		// returned by host-side lookups live in this segment and need a
+		// device-visible alias. The helper mailbox is per-process pinned
+		// memory owned by CUDAContext, not part of the segment.
+		register_cuda_host_memory();
 	}
 #endif
 #ifdef GPROBE_ENABLE_ROCM_ATTACH
@@ -1354,6 +1323,29 @@ bool gprobe_shm::register_cuda_host_memory()
 		    base_addr, seg_size);
 	cuda_host_memory_registered = true;
 	return true;
+}
+
+uintptr_t gprobe_shm::get_cuda_segment_device_base()
+{
+	if (cuda_segment_device_base.has_value())
+		return *cuda_segment_device_base;
+
+	uintptr_t result = 0;
+	if (cuda_host_memory_registered && segment.get_address() != nullptr) {
+		void *device_ptr = nullptr;
+		cudaError_t err = cudaHostGetDevicePointer(
+			&device_ptr, segment.get_address(), 0);
+		if (err == cudaSuccess) {
+			result = reinterpret_cast<uintptr_t>(device_ptr);
+		} else {
+			cudaGetLastError();
+			SPDLOG_WARN(
+				"cudaHostGetDevicePointer() for shm segment failed: {}",
+				cudaGetErrorString(err));
+		}
+	}
+	cuda_segment_device_base = result;
+	return result;
 }
 #endif
 #ifdef GPROBE_ENABLE_ROCM_ATTACH

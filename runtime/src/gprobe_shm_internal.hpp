@@ -18,16 +18,6 @@
 #include <optional>
 #include <cstdint>
 
-#ifdef GPROBE_ENABLE_CUDA_ATTACH
-namespace gprobe
-{
-namespace cuda
-{
-struct CommSharedMem;
-}
-} // namespace gprobe
-#endif
-
 #ifdef GPROBE_ENABLE_ROCM_ATTACH
 namespace gprobe
 {
@@ -124,8 +114,9 @@ class gprobe_shm {
 	// local agent config can be used for test or local process
 	std::optional<struct runtime_config> local_runtime_config;
 #ifdef GPROBE_ENABLE_CUDA_ATTACH
-	cuda::CommSharedMem *cuda_comm_shared_mem = nullptr;
 	bool cuda_host_memory_registered = false;
+	// Cached device-visible base address of the shm segment in this process.
+	std::optional<uintptr_t> cuda_segment_device_base;
 #endif
 #ifdef GPROBE_ENABLE_ROCM_ATTACH
 	rocm::CommSharedMem *rocm_comm_shared_mem = nullptr;
@@ -341,10 +332,20 @@ public:
 	}
 #ifdef GPROBE_ENABLE_CUDA_ATTACH
 	bool register_cuda_host_memory();
-	cuda::CommSharedMem *get_cuda_comm_shared_mem() const
+	// Host base address and size of the shm segment. Map values returned by
+	// host-side lookups live inside this segment, so device-visible pointers
+	// must be derived from the segment base, not from a mailbox object.
+	uintptr_t get_segment_base() const
 	{
-		return cuda_comm_shared_mem;
+		return reinterpret_cast<uintptr_t>(segment.get_address());
 	}
+	std::size_t get_segment_size() const
+	{
+		return segment.get_size();
+	}
+	// Device-visible base address of the registered shm segment in this
+	// process. Returns 0 when the segment was not registered for the device.
+	uintptr_t get_cuda_segment_device_base();
 	int poll_gpu_ringbuf_map(
 		int mapfd, const std::function<void(const void *, uint64_t)> &);
 #endif
