@@ -1,0 +1,69 @@
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <iostream>
+#include <ostream>
+#include <stdio.h>
+#include <stdlib.h>
+#include <mc_runtime.h>
+#include <unistd.h>
+#include <vector>
+
+__constant__ int d_N;
+
+// A simple vector addition kernel
+__global__ void vectorAdd(const float *A, const float *B, float *C)
+{
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx < d_N)
+    {
+        C[idx] = A[idx] + B[idx];
+    }
+}
+
+int main()
+{
+    const int h_N = 1 << 20;  // 1M elements
+    mcMemcpyToSymbol(d_N, &h_N, sizeof(h_N), 0, mcMemcpyHostToDevice);
+
+    size_t bytes = h_N * sizeof(float);
+
+    std::vector<float> h_A(h_N), h_B(h_N), h_C(h_N);
+
+    for (int i = 0; i < h_N; ++i)
+    {
+        h_A[i] = float(i);
+        h_B[i] = float(2 * i);
+    }
+
+    float *d_A, *d_B, *d_C;
+    mcMalloc((void **)&d_A, bytes);
+    mcMalloc((void **)&d_B, bytes);
+    mcMalloc((void **)&d_C, bytes);
+
+    mcMemcpy(d_A, h_A.data(), bytes, mcMemcpyHostToDevice);
+    mcMemcpy(d_B, h_B.data(), bytes, mcMemcpyHostToDevice);
+
+    // Launch in bursts so the profiler gets a dense sample stream.
+    const int burst = 200;
+    unsigned long round = 0;
+    while (true) {
+        for (int i = 0; i < burst; i++)
+            vectorAdd<<<dim3(1), dim3(10)>>>(d_A, d_B, d_C);
+        mcDeviceSynchronize();
+
+        if (++round % 50 == 0) {
+            mcMemcpy(h_C.data(), d_C, bytes, mcMemcpyDeviceToHost);
+            std::cout << "round " << round
+                      << ": C[1] = " << h_C[1] << " (expected 3)\n";
+        }
+
+        usleep(10000);
+    }
+
+    mcFree(d_A);
+    mcFree(d_B);
+    mcFree(d_C);
+
+    return 0;
+}
