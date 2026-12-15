@@ -27,6 +27,7 @@
 #elif defined(GPROBE_ENABLE_MACA_ATTACH)
 #include <mc_runtime.h>
 #include "bpf_map/gpu/maca_gpu_shared_array_map.hpp"
+#include "bpf_map/gpu/maca_gpu_per_thread_array_map.hpp"
 #endif
 #include "bpf_map/userspace/lpm_trie_map.hpp"
 #include <bpf_map/userspace/perf_event_array_map.hpp>
@@ -72,6 +73,10 @@ uint32_t bpf_map_handler::get_value_size() const
 	return value_size;
 }
 
+// Defined below; declared here so get_userspace_value_size() can honour the
+// GPROBE_MAP_GPU_THREAD_COUNT override used to size PERGPUTD maps.
+static uint64_t get_thread_count(const bpf_map_attr &attr);
+
 uint32_t bpf_map_handler::get_userspace_value_size() const
 {
 	auto result = value_size;
@@ -81,7 +86,7 @@ uint32_t bpf_map_handler::get_userspace_value_size() const
 	}
 	if (type == bpf_map_type::BPF_MAP_TYPE_PERGPUTD_ARRAY_MAP ||
 	    type == bpf_map_type::BPF_MAP_TYPE_PERGPUTD_ARRAY_HOST_MAP) {
-		result *= this->attr.gpu_thread_count;
+		result *= get_thread_count(this->attr);
 		SPDLOG_DEBUG(
 			"Value size of BPF_MAP_TYPE_PERGPUTD_ARRAY_MAP/HOST is {}",
 			result);
@@ -272,6 +277,12 @@ const void *bpf_map_handler::map_lookup_elem(const void *key,
 			map_impl_ptr.get());
 		return do_lookup(impl);
 	}
+	case bpf_map_type::BPF_MAP_TYPE_PERGPUTD_ARRAY_MAP: {
+		auto impl =
+			static_cast<maca_gpu_per_thread_array_map_impl *>(
+				map_impl_ptr.get());
+		return do_lookup(impl);
+	}
 #endif
 	default:
 		auto func_ptr = global_map_ops_table[(int)type].elem_lookup;
@@ -444,6 +455,12 @@ long bpf_map_handler::map_update_elem(const void *key, const void *value,
 			map_impl_ptr.get());
 		return do_update(impl);
 	}
+	case bpf_map_type::BPF_MAP_TYPE_PERGPUTD_ARRAY_MAP: {
+		auto impl =
+			static_cast<maca_gpu_per_thread_array_map_impl *>(
+				map_impl_ptr.get());
+		return do_update(impl);
+	}
 #endif
 	case bpf_map_type::BPF_MAP_TYPE_LPM_TRIE: {
 		auto impl =
@@ -605,6 +622,12 @@ int bpf_map_handler::bpf_map_get_next_key(const void *key, void *next_key,
 	case bpf_map_type::BPF_MAP_TYPE_GPU_ARRAY_MAP: {
 		auto impl = static_cast<maca_gpu_shared_array_map_impl *>(
 			map_impl_ptr.get());
+		return do_get_next_key(impl);
+	}
+	case bpf_map_type::BPF_MAP_TYPE_PERGPUTD_ARRAY_MAP: {
+		auto impl =
+			static_cast<maca_gpu_per_thread_array_map_impl *>(
+				map_impl_ptr.get());
 		return do_get_next_key(impl);
 	}
 #endif
@@ -783,6 +806,12 @@ long bpf_map_handler::map_delete_elem(const void *key, bool from_syscall) const
 	case bpf_map_type::BPF_MAP_TYPE_GPU_ARRAY_MAP: {
 		auto impl = static_cast<maca_gpu_shared_array_map_impl *>(
 			map_impl_ptr.get());
+		return do_delete(impl);
+	}
+	case bpf_map_type::BPF_MAP_TYPE_PERGPUTD_ARRAY_MAP: {
+		auto impl =
+			static_cast<maca_gpu_per_thread_array_map_impl *>(
+				map_impl_ptr.get());
 		return do_delete(impl);
 	}
 #endif
@@ -1196,6 +1225,18 @@ int bpf_map_handler::map_init(managed_shared_memory &memory)
 		init_refcnt();
 		return 0;
 	}
+	case bpf_map_type::BPF_MAP_TYPE_PERGPUTD_ARRAY_MAP: {
+		auto thread_count = get_thread_count(attr);
+		SPDLOG_INFO(
+			"Map {} (maca_gpu_per_thread_array_map_impl) per-thread array, thread_count={}",
+			name.c_str(), thread_count);
+		map_impl_ptr =
+			memory.construct<maca_gpu_per_thread_array_map_impl>(
+				boost::interprocess::anonymous_instance)(
+				memory, value_size, max_entries, thread_count);
+		init_refcnt();
+		return 0;
+	}
 #endif
 	case bpf_map_type::BPF_MAP_TYPE_LPM_TRIE: {
 		map_impl_ptr = memory.construct<lpm_trie_map_impl>(
@@ -1351,6 +1392,12 @@ void bpf_map_handler::map_free(managed_shared_memory &memory) const
 		memory.destroy_ptr(maca_impl);
 		break;
 	}
+	case bpf_map_type::BPF_MAP_TYPE_PERGPUTD_ARRAY_MAP: {
+		auto maca_impl =
+			static_cast<maca_gpu_per_thread_array_map_impl *>(impl);
+		memory.destroy_ptr(maca_impl);
+		break;
+	}
 #endif
 
 	default:
@@ -1430,6 +1477,11 @@ uint64_t bpf_map_handler::get_gpu_map_max_thread_count() const
 			       map_impl_ptr.get())
 			->get_max_thread_count();
 	}
+	if (this->type == bpf_map_type::BPF_MAP_TYPE_PERGPUTD_ARRAY_MAP) {
+		return static_cast<maca_gpu_per_thread_array_map_impl *>(
+			       map_impl_ptr.get())
+			->get_max_thread_count();
+	}
 #endif
 
 	SPDLOG_DEBUG("Not a GPU map!");
@@ -1488,6 +1540,11 @@ void *bpf_map_handler::get_gpu_map_extra_buffer() const
 #elif defined(GPROBE_ENABLE_MACA_ATTACH)
 	if (this->type == bpf_map_type::BPF_MAP_TYPE_GPU_ARRAY_MAP) {
 		return (void *)static_cast<maca_gpu_shared_array_map_impl *>(
+			       map_impl_ptr.get())
+			->get_gpu_mem_buffer();
+	}
+	if (this->type == bpf_map_type::BPF_MAP_TYPE_PERGPUTD_ARRAY_MAP) {
+		return (void *)static_cast<maca_gpu_per_thread_array_map_impl *>(
 			       map_impl_ptr.get())
 			->get_gpu_mem_buffer();
 	}

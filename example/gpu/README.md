@@ -208,6 +208,7 @@ int kprobe_exec() {
 ### Other Examples
 
 - **[cuda-counter](https://github.com/Storage-and-OS-for-AI/gprobe/tree/master/example/gpu/cuda-counter)**: Basic probe/retprobe with timing measurements
+- **[maca_threadhist](https://github.com/Storage-and-OS-for-AI/gprobe/tree/master/example/gpu/maca_threadhist)**: MetaX MACA per-GPU-thread execution histogram (`BPF_MAP_TYPE_PERGPUTD_ARRAY_MAP` kretprobe)
 - **[mem_trace](https://github.com/Storage-and-OS-for-AI/gprobe/tree/master/example/gpu/mem_trace)**: Memory access pattern tracing and analysis
 - **[maca_threadscheduling](https://github.com/Storage-and-OS-for-AI/gprobe/tree/master/example/gpu/maca_threadscheduling)**: MetaX MACA SM/warp/lane mapping (per-thread slot map, host-side SM and warp histograms; `sm_id` is the workgroup id)
 - **[directly_run_on_gpu](https://github.com/Storage-and-OS-for-AI/gprobe/tree/master/example/gpu/directly_run_on_gpu)**: Run eBPF programs directly on GPU without attaching to kernels
