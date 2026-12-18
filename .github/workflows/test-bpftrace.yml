@@ -3,7 +3,7 @@ name: Build and run bpftrace test
 on:
   workflow_dispatch:
   push:
-    branches: ["master"]
+    branches: ["main"]
     paths:
       - ".github/workflows/test-bpftrace.yml"
       - "attach/**"
@@ -16,7 +16,7 @@ on:
       - "CMakeLists.txt"
       - ".gitmodules"
   pull_request:
-    branches: ["master"]
+    branches: ["main"]
     paths:
       - ".github/workflows/test-bpftrace.yml"
       - "attach/**"

@@ -3,7 +3,7 @@ name: Build and run GPU integrated tests (examples)
 on:
   workflow_dispatch:
   push:
-    branches: ["master"]
+    branches: ["main"]
     paths:
       - ".github/workflows/test-gpu-examples.yml"
       - "attach/**"
@@ -17,7 +17,7 @@ on:
       - "CMakeLists.txt"
       - ".gitmodules"
   pull_request:
-    branches: ["master"]
+    branches: ["main"]
     paths:
       - ".github/workflows/test-gpu-examples.yml"
       - "attach/**"

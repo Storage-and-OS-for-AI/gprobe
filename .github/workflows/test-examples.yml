@@ -2,7 +2,7 @@ name: Build and run all integrated tests (examples)
 
 on:
   push:
-    branches: ["master"]
+    branches: ["main"]
     paths:
       - ".github/workflows/test-examples.yml"
       - ".github/script/run_example.py"
@@ -16,7 +16,7 @@ on:
       - "CMakeLists.txt"
       - ".gitmodules"
   pull_request:
-    branches: ["master"]
+    branches: ["main"]
     paths:
       - ".github/workflows/test-examples.yml"
       - ".github/script/run_example.py"

@@ -3,7 +3,7 @@ name: Build and Attach Tests Workflow
 on:
   workflow_dispatch:
   push:
-    branches: ["master"]
+    branches: ["main"]
     paths:
       - ".github/workflows/test-attach.yml"
       - "attach/**"
@@ -14,7 +14,7 @@ on:
       - "CMakeLists.txt"
       - ".gitmodules"
   pull_request:
-    branches: ["master"]
+    branches: ["main"]
     paths:
       - ".github/workflows/test-attach.yml"
       - "attach/**"
