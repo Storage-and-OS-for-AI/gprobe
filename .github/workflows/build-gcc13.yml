@@ -2,7 +2,7 @@ name: Build GCC 13
 
 on:
   push:
-    branches: [master, "ci/**"]
+    branches: [main, "ci/**"]
     paths:
       - ".github/workflows/build-gcc13.yml"
       - "attach/**"
@@ -16,7 +16,7 @@ on:
       - "CMakeLists.txt"
       - ".gitmodules"
   pull_request:
-    branches: [master]
+    branches: [main]
     paths:
       - ".github/workflows/build-gcc13.yml"
       - "attach/**"

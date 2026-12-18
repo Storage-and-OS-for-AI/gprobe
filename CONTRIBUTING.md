@@ -95,9 +95,9 @@ Manual test cases should be used where automated testing is not feasible.
 ### Git workflow
 
 The core principle of the project, when it comes to Git workflows is that the
-`master` branch should always be in a healthy state which is ready for release.
-Every commit on master should be deployable on push. To ensure this, pull request
-**must not** be made directly on master. **Each change** should either be made in
+`main` branch should always be in a healthy state which is ready for release.
+Every commit on main should be deployable on push. To ensure this, pull request
+**must not** be made directly on main. **Each change** should either be made in
 the **development branch** (named a variation of development, i.e. `dev`) or in a
 separate branch, named as a short summary of the change.
 
@@ -115,7 +115,7 @@ needs to be merged as separate commits.
 
 For this project, CI is provided by [GitHub Actions](https://github.com/features/actions),
 with workflows found in the [`.github/workflows` folder](.github/workflows). Workflows
-are run automatically on every commit made on the master branch, unless told to skip
+are run automatically on every commit made on the main branch, unless told to skip
 for that particular commit.
 
 To skip CI runs on a particular commit, include either `[skip ci]` or `[ci skip]`

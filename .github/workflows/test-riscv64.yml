@@ -3,7 +3,7 @@ name: RISC-V 64 Cross Build and Test
 on:
   workflow_dispatch:
   push:
-    branches: [master]
+    branches: [main]
     paths:
       - ".github/workflows/test-riscv64.yml"
       - "attach/base_attach_impl/**"
@@ -24,7 +24,7 @@ on:
       - "cmake/riscv64-toolchain.cmake"
       - "CMakeLists.txt"
   pull_request:
-    branches: [master]
+    branches: [main]
     paths:
       - ".github/workflows/test-riscv64.yml"
       - "attach/base_attach_impl/**"

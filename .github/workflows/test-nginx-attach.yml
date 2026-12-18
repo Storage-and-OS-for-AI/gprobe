@@ -3,7 +3,7 @@ name: Nginx attach test
 on:
   workflow_dispatch:
   push:
-    branches: ["master"]
+    branches: ["main"]
     paths:
       - ".github/workflows/test-nginx-attach.yml"
       - ".github/script/run_nginx_attach_example.py"
@@ -16,7 +16,7 @@ on:
       - "CMakeLists.txt"
       - ".gitmodules"
   pull_request:
-    branches: ["master"]
+    branches: ["main"]
     paths:
       - ".github/workflows/test-nginx-attach.yml"
       - ".github/script/run_nginx_attach_example.py"

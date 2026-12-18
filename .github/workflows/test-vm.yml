@@ -2,7 +2,7 @@ name: Build and Test VM
 
 on:
   push:
-    branches: [master]
+    branches: [main]
     paths:
       - ".github/workflows/test-vm.yml"
       - "vm/**"
@@ -12,7 +12,7 @@ on:
       - "Makefile"
       - ".gitmodules"
   pull_request:
-    branches: [master]
+    branches: [main]
     paths:
       - ".github/workflows/test-vm.yml"
       - "vm/**"
